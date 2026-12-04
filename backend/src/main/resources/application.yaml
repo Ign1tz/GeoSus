@@ -1,3 +1,21 @@
 spring:
   application:
     name: geosus-backend
+  datasource:
+    url: jdbc:h2:mem:geosus;DB_CLOSE_DELAY=-1 # TODO: change to PostgreSQL
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  web:
+    error:
+      include-message: always
+logging:
+ level:
+   com.web.geosus: debug
