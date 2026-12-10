@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
@@ -42,12 +43,14 @@ public class MatchService {
     private final MatchMapper mapper;
     private final GameNotifier notifier;
 
-    public GameMatch createMatch(List<Player> players) {
+    @Transactional
+    public GameMatch createMatch(List<Player> players, UUID voiceRoomId) {
         List<Player> turnOrder = new ArrayList<>(players);
         Collections.shuffle(turnOrder, random);
         int imposterIndex = random.nextInt(turnOrder.size());
 
         GameMatch gameMatch = matchRepository.save(GameMatch.builder()
+                .voiceRoomId(voiceRoomId)
                 .maxRounds(ROUNDS)
                 .imageUrl(CREWMATE_IMAGE)
                 .imposterImageUrl(IMPOSTER_IMAGE)

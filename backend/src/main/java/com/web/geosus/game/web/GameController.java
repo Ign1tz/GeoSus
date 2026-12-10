@@ -1,11 +1,11 @@
 package com.web.geosus.game.web;
 
 import com.web.geosus.game.dto.ResponseDtos.MatchViewDto;
-import com.web.geosus.game.dto.ResponseDtos.QueueStatusDto;
+import com.web.geosus.game.dto.ResponseDtos.LobbyStatusDto;
 import com.web.geosus.game.dto.RequestDtos.SubmitGuessRequest;
 import com.web.geosus.game.service.GuessService;
 import com.web.geosus.game.service.MatchService;
-import com.web.geosus.game.service.QueueService;
+import com.web.geosus.game.service.LobbyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,23 +25,33 @@ public class GameController {
 
     private static final String TOKEN = "X-Player-Token";
 
-    private final QueueService queueService;
+    private final LobbyService lobbyService;
     private final MatchService matchService;
     private final GuessService guessService;
 
-    @PostMapping("/queue")
-    public QueueStatusDto joinQueue(@RequestHeader(TOKEN) UUID token) {
-        return queueService.joinQueue(token);
+    @PostMapping("/lobbies")
+    public LobbyStatusDto createLobby(@RequestHeader(TOKEN) UUID token) {
+        return lobbyService.create(token);
     }
 
-    @DeleteMapping("/queue")
-    public QueueStatusDto leaveQueue(@RequestHeader(TOKEN) UUID token) {
-        return queueService.leaveQueue(token);
+    @PostMapping("/lobbies/{code}/join")
+    public LobbyStatusDto joinLobby(@RequestHeader(TOKEN) UUID token, @PathVariable String code) {
+        return lobbyService.join(token, code);
     }
 
-    @GetMapping("/queue")
-    public QueueStatusDto queueStatus(@RequestHeader(TOKEN) UUID token) {
-        return queueService.queueState(token);
+    @PostMapping("/lobbies/current/start")
+    public LobbyStatusDto startMatch(@RequestHeader(TOKEN) UUID token) {
+        return lobbyService.start(token);
+    }
+
+    @DeleteMapping("/lobbies/current")
+    public LobbyStatusDto leaveLobby(@RequestHeader(TOKEN) UUID token) {
+        return lobbyService.leave(token);
+    }
+
+    @GetMapping("/lobbies/current")
+    public LobbyStatusDto lobbyStatus(@RequestHeader(TOKEN) UUID token) {
+        return lobbyService.status(token);
     }
 
     @GetMapping("/matches/{matchId}")

@@ -7,13 +7,14 @@ import com.web.geosus.game.model.enums.Role;
 import com.web.geosus.game.service.AuthService;
 import com.web.geosus.game.service.GuessService;
 import com.web.geosus.game.service.MatchService;
-import com.web.geosus.game.service.QueueService;
+import com.web.geosus.game.service.LobbyService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,7 +27,7 @@ class GameFlowTest {
     AuthService authService;
 
     @Autowired
-    QueueService queueService;
+    LobbyService lobbyService;
 
     @Autowired
     MatchService matchService;
@@ -35,10 +36,10 @@ class GameFlowTest {
     GuessService guessService;
 
     @Test
-    void threeQueuedPlayersGetAMatchWithExactlyOneImposter() {
+    void threeLobbyPlayersGetAMatchWithExactlyOneImposter() {
         List<AuthResponse> players = registerPlayers();
 
-        UUID matchId = queueAll(players);
+        UUID matchId = startLobbyMatch(players);
 
         assertThat(matchId).isNotNull();
         long imposters = players.stream()
@@ -50,7 +51,7 @@ class GameFlowTest {
     @Test
     void afterThreeRoundsOfGuessesVotingStarts() {
         List<AuthResponse> players = registerPlayers();
-        UUID matchId = queueAll(players);
+        UUID matchId = startLobbyMatch(players);
 
         for (int i = 0; i < 9; i++) {
             guessService.submitGuess(matchId, currentPlayer(matchId, players).token(), "Baguette");
@@ -64,12 +65,35 @@ class GameFlowTest {
     @Test
     void onlyThePlayerOnTurnCanGuess() {
         List<AuthResponse> players = registerPlayers();
-        UUID matchId = queueAll(players);
+        UUID matchId = startLobbyMatch(players);
         AuthResponse current = currentPlayer(matchId, players);
         AuthResponse other = players.stream().filter(p -> p != current).findFirst().orElseThrow();
 
         assertThatThrownBy(() -> guessService.submitGuess(matchId, other.token(), "Baguette"))
                 .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void codeSelectsTheLobbyAndLeavingTransfersTheHost() {
+        AuthResponse host = register();
+        AuthResponse otherHost = register();
+        AuthResponse guest = register();
+        String code = lobbyService.create(host.token()).code();
+        String otherCode = lobbyService.create(otherHost.token()).code();
+
+        assertThat(code).hasSize(6).isNotEqualTo(otherCode);
+        assertThatThrownBy(() -> lobbyService.join(guest.token(), "INVALID"))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThat(lobbyService.join(guest.token(), code).players()).hasSize(2);
+        assertThat(lobbyService.join(guest.token(), code).players()).hasSize(2);
+        assertThat(lobbyService.status(otherHost.token()).players()).hasSize(1);
+
+        assertThat(lobbyService.leave(host.token()).code()).isNull();
+        assertThat(lobbyService.status(guest.token()).hostId()).isEqualTo(guest.id());
+        lobbyService.leave(guest.token());
+        assertThatThrownBy(() -> lobbyService.join(host.token(), code))
+                .isInstanceOf(ResponseStatusException.class);
+        lobbyService.leave(otherHost.token());
     }
 
     // helpers
@@ -81,10 +105,24 @@ class GameFlowTest {
         return authService.register("p-" + UUID.randomUUID().toString().substring(0, 8), "secret");
     }
 
-    private UUID queueAll(List<AuthResponse> players) {
-        UUID matchId = null;
-        for (AuthResponse p : players) {
-            matchId = queueService.joinQueue(p.token()).matchId();
+    private UUID startLobbyMatch(List<AuthResponse> players) {
+        AuthResponse host = players.getFirst();
+        String code = lobbyService.create(host.token()).code();
+        assertThatThrownBy(() -> lobbyService.start(host.token())).isInstanceOf(ResponseStatusException.class);
+        lobbyService.join(players.get(1).token(), code.toLowerCase(Locale.ROOT));
+        lobbyService.join(players.get(2).token(), code);
+        assertThat(lobbyService.status(host.token()).players()).hasSize(3);
+        assertThat(lobbyService.status(host.token()).matchId()).isNull();
+        assertThatThrownBy(() -> lobbyService.start(players.get(1).token()))
+                .isInstanceOf(ResponseStatusException.class);
+
+        UUID roomId = lobbyService.status(host.token()).voiceRoomId();
+        assertThat(roomId).isNotNull();
+        UUID matchId = lobbyService.start(host.token()).matchId();
+        for (AuthResponse player : players) {
+            var status = lobbyService.status(player.token());
+            assertThat(status.matchId()).isEqualTo(matchId);
+            assertThat(status.voiceRoomId()).isEqualTo(roomId);
         }
         return matchId;
     }

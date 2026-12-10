@@ -14,8 +14,10 @@ public final class ResponseDtos {
 
     public record AuthResponse(UUID id, String name, UUID token) { }
 
-    // queue state, match found if matchId is not null
-    public record QueueStatusDto(boolean inQueue, int queueSize, int matchSize, UUID matchId) { }
+    public record LobbyPlayerDto(UUID id, String name) { }
+
+    public record LobbyStatusDto(String code, UUID hostId, List<LobbyPlayerDto> players,
+                                 int matchSize, UUID matchId, UUID voiceRoomId) { }
 
     public record MatchPlayerDto(UUID id, String name, int turnOrder) { }
 

@@ -1,122 +1,141 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
+import { request } from './api'
+import type { Lobby, Match, Session } from './api'
+import VoiceChat from './components/VoiceChat'
+import GamePage from './pages/GamePage'
+import LobbyPage from './pages/LobbyPage'
+import LoginPage from './pages/LoginPage'
+import StartPage from './pages/StartPage'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [session, setSession] = useState<Session | null>(() => {
+    const stored = sessionStorage.getItem('geosus-session')
+    return stored ? JSON.parse(stored) : null
+  })
+  const [lobby, setLobby] = useState<Lobby | null>(null)
+  const [match, setMatch] = useState<Match | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [refreshError, setRefreshError] = useState('')
+  const matchId = lobby?.matchId
+
+  useEffect(() => {
+    if (!session || busy) return
+    const token = session.token
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout>
+
+    async function refresh() {
+      try {
+        if (matchId) {
+          const updated = await request<Match>('/matches/' + matchId, 'GET', token)
+          if (!cancelled) setMatch(updated)
+        } else {
+          const updated = await request<Lobby>('/lobbies/current', 'GET', token)
+          if (!cancelled) setLobby(updated)
+        }
+        if (!cancelled) setRefreshError('')
+      } catch (failure) {
+        if (!cancelled) setRefreshError((failure as Error).message)
+      } finally {
+        if (!cancelled) timer = setTimeout(refresh, 1500)
+      }
+    }
+
+    void refresh()
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [session, matchId, busy])
+
+  async function act(action: () => Promise<void>) {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+      return true
+    } catch (failure) {
+      setError((failure as Error).message)
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function authenticate(operation: 'login' | 'register', name: string, password: string) {
+    void act(async () => {
+      const account = await request<Session>('/auth/' + operation, 'POST', undefined, { name, password })
+      sessionStorage.setItem('geosus-session', JSON.stringify(account))
+      setSession(account)
+    })
+  }
+
+  function changeLobby(path: string, method = 'POST') {
+    void act(async () => {
+      setLobby(await request<Lobby>(path, method, session?.token))
+    })
+  }
+
+  function signOut() {
+    sessionStorage.removeItem('geosus-session')
+    setSession(null)
+    setLobby(null)
+    setMatch(null)
+    setError('')
+    setRefreshError('')
+  }
+
+  function renderPage() {
+    if (!session) return <LoginPage busy={busy} onAuthenticate={authenticate} />
+
+    if (matchId) {
+      return (
+        <GamePage
+          key={matchId}
+          match={match}
+          playerId={session.id}
+          busy={busy}
+          onGuess={(text) => act(async () => {
+            setMatch(await request<Match>('/matches/' + matchId + '/guesses', 'POST', session.token, { text }))
+          })}
+        />
+      )
+    }
+
+    if (lobby?.code) {
+      return (
+        <LobbyPage
+          lobby={lobby}
+          playerId={session.id}
+          busy={busy}
+          onStart={() => changeLobby('/lobbies/current/start')}
+          onLeave={() => changeLobby('/lobbies/current', 'DELETE')}
+        />
+      )
+    }
+
+    return (
+      <StartPage
+        busy={busy}
+        onCreateLobby={() => changeLobby('/lobbies')}
+        onJoinLobby={(code) => changeLobby('/lobbies/' + encodeURIComponent(code) + '/join')}
+      />
+    )
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <main>
+      <header>
+        <h1>GeoSus</h1>
+        {session && <button type="button" disabled={busy} onClick={signOut}>Sign out</button>}
+      </header>
+      {(error || refreshError) && <p role="alert">{error || refreshError}</p>}
+      {session && (lobby?.code || matchId) && (
+        <VoiceChat key={lobby?.voiceRoomId ?? session.id} token={session.token} />
+      )}
+      {renderPage()}
+    </main>
   )
 }
-
-export default App

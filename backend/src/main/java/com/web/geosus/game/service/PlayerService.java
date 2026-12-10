@@ -22,4 +22,8 @@ public class PlayerService {
         return playerRepository.findByToken(token)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid token."));
     }
+
+    public Player getPlayerById(UUID id) {
+        return playerRepository.findById(id).orElseThrow();
+    }
 }

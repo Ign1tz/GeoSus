@@ -25,6 +25,8 @@ public class GameMatch {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    private UUID voiceRoomId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     @Builder.Default
