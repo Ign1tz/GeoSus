@@ -133,7 +133,7 @@ export default function App() {
       </header>
       {(error || refreshError) && <p role="alert">{error || refreshError}</p>}
       {session && (lobby?.code || matchId) && (
-        <VoiceChat key={lobby?.voiceRoomId ?? session.id} token={session.token} />
+        <VoiceChat key={lobby?.voiceRoomId ?? session.id} token={session.token} playerName={session.name} />
       )}
       {renderPage()}
     </main>

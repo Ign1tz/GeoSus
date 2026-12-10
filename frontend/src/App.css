@@ -85,7 +85,36 @@ img {
   border-radius: 0.6rem;
 }
 
-.voice-panel p,
-.voice-panel audio {
+.voice-panel p {
   margin: 0.75rem 0 0;
+}
+
+.voice-roster {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+}
+
+.voice-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(4rem, 8rem);
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+}
+
+.voice-player > span {
+  overflow-wrap: anywhere;
+}
+
+.voice-mute {
+  min-width: 2.5rem;
+  padding: 0.4rem;
+}
+
+.voice-player input[type='range'] {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  accent-color: #b6efd9;
 }

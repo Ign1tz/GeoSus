@@ -1,7 +1,9 @@
 package com.web.geosus.game.web;
 
+import com.web.geosus.game.model.entities.Player;
 import com.web.geosus.game.service.LobbyService;
 import com.web.geosus.game.service.PlayerService;
+import com.web.geosus.game.service.VoiceIceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -25,9 +27,16 @@ public class VoiceSocket extends TextWebSocketHandler {
     private final ObjectMapper json;
     private final LobbyService lobbies;
     private final PlayerService players;
+    private final VoiceIceService ice;
     private final Map<String, Connection> connections = new HashMap<>();
 
-    private record Connection(WebSocketSession socket, UUID room, UUID token, UUID playerId) { }
+    private record VoicePeer(String id, String name) { }
+
+    private record Connection(WebSocketSession socket, UUID room, UUID token, UUID playerId, String name) {
+        VoicePeer peer() {
+            return new VoicePeer(socket.getId(), name);
+        }
+    }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
@@ -55,7 +64,7 @@ public class VoiceSocket extends TextWebSocketHandler {
     }
 
     private void join(WebSocketSession session, UUID token) throws IOException {
-        UUID playerId = players.getPlayerByToken(token).getId();
+        Player player = players.getPlayerByToken(token);
         UUID room = lobbies.status(token).voiceRoomId();
         if (room == null) {
             session.close(CloseStatus.POLICY_VIOLATION.withReason("Join a game lobby to use voice chat."));
@@ -63,17 +72,19 @@ public class VoiceSocket extends TextWebSocketHandler {
         }
 
         for (Connection connection : connections.values().stream().toList()) {
-            if (connection.playerId().equals(playerId)) {
+            if (connection.playerId().equals(player.getId())) {
                 disconnect(connection.socket());
                 connection.socket().close(CloseStatus.NORMAL.withReason("Voice chat moved to another tab."));
             }
         }
         var peers = connections.values().stream()
                 .filter(peer -> room.equals(peer.room()) && canSignal(peer))
-                .map(peer -> peer.socket().getId())
                 .toList();
-        connections.put(session.getId(), new Connection(session, room, token, playerId));
-        send(session, Map.of("type", "ready", "peers", peers));
+        Connection joining = new Connection(session, room, token, player.getId(), player.getName());
+        connections.put(session.getId(), joining);
+        send(session, Map.of("type", "ready", "peers", peers.stream().map(Connection::peer).toList(),
+                "ice", ice.configuration(player.getId())));
+        peers.forEach(peer -> send(peer.socket(), Map.of("type", "joined", "peer", joining.peer())));
     }
 
     private void relay(Connection sender, String type, JsonNode data) {

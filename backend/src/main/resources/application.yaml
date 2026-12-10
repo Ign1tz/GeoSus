@@ -1,4 +1,8 @@
 spring:
+  config:
+    import:
+      - optional:file:./turn.local.properties
+      - optional:file:./backend/turn.local.properties
   application:
     name: geosus-backend
   datasource:

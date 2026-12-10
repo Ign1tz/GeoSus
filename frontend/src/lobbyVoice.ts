@@ -1,5 +1,8 @@
+export type VoicePeer = { id: string; name: string }
+
 type Signal =
-  | { type: 'ready'; peers: string[] }
+  | { type: 'ready'; peers: VoicePeer[]; ice: RTCConfiguration }
+  | { type: 'joined'; peer: VoicePeer }
   | { type: 'left'; from: string }
   | { type: 'description'; from: string; payload: RTCSessionDescriptionInit }
   | { type: 'candidate'; from: string; payload: RTCIceCandidateInit }
@@ -9,30 +12,14 @@ type Peer = {
   pendingCandidates: RTCIceCandidateInit[]
 }
 
-function iceConfiguration(): RTCConfiguration {
-  const host = import.meta.env.VITE_TURN_HOST
-  const username = import.meta.env.VITE_TURN_USERNAME
-  const credential = import.meta.env.VITE_TURN_PASSWORD
-  if (host && username && credential) {
-    return {
-      iceServers: [{
-        urls: ['turn:' + host + ':3478?transport=udp', 'turn:' + host + ':3478?transport=tcp'],
-        username,
-        credential,
-      }],
-      iceTransportPolicy: 'relay',
-    }
-  }
-
-  return { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
-}
-
 export function connectLobbyVoice(
   token: string,
   stream: MediaStream,
   callbacks: {
-    ready: () => void
-    audio: (peerId: string, stream: MediaStream | null) => void
+    ready: (peers: VoicePeer[]) => void
+    joined: (peer: VoicePeer) => void
+    left: (peerId: string) => void
+    audio: (peerId: string, stream: MediaStream) => void
     failed: (message: string) => void
   },
 ) {
@@ -42,7 +29,7 @@ export function connectLobbyVoice(
   const peers = new Map<string, Peer>()
   let closed = false
   let signals = Promise.resolve()
-  const configuration = iceConfiguration()
+  let configuration: RTCConfiguration | undefined
   const startupTimeout = window.setTimeout(() => fail('Voice chat did not connect. Try joining again.'), 10_000)
 
   function close() {
@@ -70,13 +57,20 @@ export function connectLobbyVoice(
     const existing = peers.get(id)
     if (existing) return existing
 
+    if (!configuration) throw new Error('Voice chat configuration was not received.')
     const connection = new RTCPeerConnection(configuration)
     const peer = { connection, pendingCandidates: [] }
     peers.set(id, peer)
     for (const track of stream.getAudioTracks()) connection.addTrack(track, stream)
 
+    let hasRelayCandidate = false
     connection.onicecandidate = ({ candidate }) => {
-      if (candidate) send('candidate', id, candidate.toJSON())
+      if (candidate) {
+        if (candidate.type === 'relay') hasRelayCandidate = true
+        send('candidate', id, candidate.toJSON())
+      } else if (configuration?.iceTransportPolicy === 'relay' && !hasRelayCandidate) {
+        fail('Could not get a relay address from the TURN server.')
+      }
     }
     connection.ontrack = ({ streams }) => {
       if (!closed && streams[0]) callbacks.audio(id, streams[0])
@@ -100,15 +94,20 @@ export function connectLobbyVoice(
     if (closed) return
 
     if (signal.type === 'ready') {
+      configuration = signal.ice
       window.clearTimeout(startupTimeout)
-      callbacks.ready()
-      await Promise.all(signal.peers.map((id) => sendDescription(id, peerFor(id).connection)))
+      callbacks.ready(signal.peers)
+      await Promise.all(signal.peers.map(({ id }) => sendDescription(id, peerFor(id).connection)))
+      return
+    }
+    if (signal.type === 'joined') {
+      callbacks.joined(signal.peer)
       return
     }
     if (signal.type === 'left') {
       peers.get(signal.from)?.connection.close()
       peers.delete(signal.from)
-      callbacks.audio(signal.from, null)
+      callbacks.left(signal.from)
       return
     }
 
