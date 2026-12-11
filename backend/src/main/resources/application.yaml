@@ -20,6 +20,8 @@ spring:
   web:
     error:
       include-message: always
+mapapi:
+  key: ${MAPAPI_KEY:}
 logging:
  level:
    com.web.geosus: debug
