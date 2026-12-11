@@ -21,7 +21,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class LobbyService {
 
-    private static final int MATCH_SIZE = 3;
+    private static final int MIN_PLAYERS = 3;
+    private static final int MAX_PLAYERS = 5;
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private final PlayerService playerService;
@@ -69,7 +70,7 @@ public class LobbyService {
             return view(lobby);
         }
         checkAvailable(player);
-        if (lobby.players().size() == MATCH_SIZE) {
+        if (lobby.players().size() >= MAX_PLAYERS) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Lobby is full.");
         }
         addPlayer(lobby, player);
@@ -108,8 +109,8 @@ public class LobbyService {
         if (!lobby.hostId().equals(player.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the host can start the match.");
         }
-        if (lobby.players().size() != MATCH_SIZE) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Three players are required to start.");
+        if (lobby.players().size() < MIN_PLAYERS) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "At least " + MIN_PLAYERS + " players are required to start.");
         }
 
         UUID matchId = matchService.createMatch(lobby.players().stream()
@@ -135,10 +136,10 @@ public class LobbyService {
         List<LobbyPlayerDto> players = lobby.players().stream()
                 .map(player -> new LobbyPlayerDto(player.getId(), player.getName()))
                 .toList();
-        return new LobbyStatusDto(lobby.code(), lobby.hostId(), players, MATCH_SIZE, null, lobby.voiceRoomId());
+        return new LobbyStatusDto(lobby.code(), lobby.hostId(), players, MIN_PLAYERS, MAX_PLAYERS, null, lobby.voiceRoomId());
     }
 
     private LobbyStatusDto outsideLobby(UUID matchId, UUID voiceRoomId) {
-        return new LobbyStatusDto(null, null, List.of(), MATCH_SIZE, matchId, voiceRoomId);
+        return new LobbyStatusDto(null, null, List.of(), MIN_PLAYERS, MAX_PLAYERS, matchId, voiceRoomId);
     }
 }

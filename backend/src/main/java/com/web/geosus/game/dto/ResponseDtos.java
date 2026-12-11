@@ -17,7 +17,7 @@ public final class ResponseDtos {
     public record LobbyPlayerDto(UUID id, String name) { }
 
     public record LobbyStatusDto(String code, UUID hostId, List<LobbyPlayerDto> players,
-                                 int matchSize, UUID matchId, UUID voiceRoomId) { }
+                                 int minPlayers, int maxPlayers, UUID matchId, UUID voiceRoomId) { }
 
     public record MatchPlayerDto(UUID id, String name, int turnOrder) { }
 

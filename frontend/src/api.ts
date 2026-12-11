@@ -6,7 +6,8 @@ export type Lobby = {
   code: string | null
   hostId: string | null
   players: Player[]
-  matchSize: number
+  minPlayers: number
+  maxPlayers: number
   matchId: string | null
   voiceRoomId: string | null
 }

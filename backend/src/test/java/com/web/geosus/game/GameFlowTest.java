@@ -9,13 +9,17 @@ import com.web.geosus.game.service.GuessService;
 import com.web.geosus.game.service.MatchService;
 import com.web.geosus.game.service.LobbyService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -48,18 +52,25 @@ class GameFlowTest {
         assertThat(imposters).isEqualTo(1);
     }
 
-    @Test
-    void afterThreeRoundsOfGuessesVotingStarts() {
-        List<AuthResponse> players = registerPlayers();
+    @ParameterizedTest
+    @ValueSource(ints = {3, 4, 5})
+    void afterThreeRoundsOfGuessesVotingStarts(int playerCount) {
+        List<AuthResponse> players = IntStream.range(0, playerCount).mapToObj(i -> register()).toList();
         UUID matchId = startLobbyMatch(players);
 
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < playerCount * 3; i++) {
             guessService.submitGuess(matchId, currentPlayer(matchId, players).token(), "Baguette");
         }
 
         PublicMatchState state = matchService.getMatchView(matchId, players.getFirst().token()).state();
         assertThat(state.status()).isEqualTo(MatchStatus.VOTING);
-        assertThat(state.guesses()).hasSize(9);
+        assertThat(state.guesses()).hasSize(playerCount * 3);
+        for (int round = 1; round <= 3; round++) {
+            int currentRound = round;
+            assertThat(state.guesses().stream().filter(guess -> guess.round() == currentRound)
+                    .map(guess -> guess.playerId()).toList())
+                    .containsExactlyInAnyOrderElementsOf(players.stream().map(AuthResponse::id).toList());
+        }
     }
 
     @Test
@@ -96,6 +107,24 @@ class GameFlowTest {
         lobbyService.leave(otherHost.token());
     }
 
+    @Test
+    void lobbyRejectsASixthPlayer() {
+        AuthResponse host = register();
+        var lobby = lobbyService.create(host.token());
+        assertThat(lobby.minPlayers()).isEqualTo(3);
+        assertThat(lobby.maxPlayers()).isEqualTo(5);
+
+        for (int i = 0; i < 4; i++) {
+            lobbyService.join(register().token(), lobby.code());
+        }
+        AuthResponse extra = register();
+        assertThatThrownBy(() -> lobbyService.join(extra.token(), lobby.code()))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+        assertThat(lobbyService.status(host.token()).players()).hasSize(5);
+        assertThat(lobbyService.status(extra.token()).code()).isNull();
+    }
+
     // helpers
     private List<AuthResponse> registerPlayers() {
         return List.of(register(), register(), register());
@@ -110,8 +139,11 @@ class GameFlowTest {
         String code = lobbyService.create(host.token()).code();
         assertThatThrownBy(() -> lobbyService.start(host.token())).isInstanceOf(ResponseStatusException.class);
         lobbyService.join(players.get(1).token(), code.toLowerCase(Locale.ROOT));
-        lobbyService.join(players.get(2).token(), code);
-        assertThat(lobbyService.status(host.token()).players()).hasSize(3);
+        assertThatThrownBy(() -> lobbyService.start(host.token())).isInstanceOf(ResponseStatusException.class);
+        for (AuthResponse player : players.subList(2, players.size())) {
+            lobbyService.join(player.token(), code);
+        }
+        assertThat(lobbyService.status(host.token()).players()).hasSize(players.size());
         assertThat(lobbyService.status(host.token()).matchId()).isNull();
         assertThatThrownBy(() -> lobbyService.start(players.get(1).token()))
                 .isInstanceOf(ResponseStatusException.class);
