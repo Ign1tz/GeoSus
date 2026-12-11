@@ -11,10 +11,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+import lombok.*;
+
+import java.util.UUID;
 
 @Entity
 @Table(name = "match_player")
@@ -42,5 +41,9 @@ public class MatchPlayer {
 
     @Column(name = "turn_order", nullable = false)
     private int turnOrder;
+
+    @Setter
+    @Column(name = "voted_for_player")
+    private UUID votedForPlayerId;
 
 }

@@ -7,10 +7,12 @@ type Props = {
   playerId: string
   busy: boolean
   onGuess: (guess: string) => Promise<boolean>
+  onVote: (targetPlayerId: string) => Promise<boolean>
 }
 
-export default function GamePage({ match, playerId, busy, onGuess }: Props) {
+export default function GamePage({ match, playerId, busy, onGuess, onVote }: Props) {
   const [guess, setGuess] = useState('')
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null) // for voting
 
   if (!match) return <p role="status">Loading match…</p>
 
@@ -34,7 +36,38 @@ export default function GamePage({ match, playerId, busy, onGuess }: Props) {
             <button disabled={busy || !guess.trim()}>Submit guess</button>
           </form>
         ) : <p>Waiting for {currentPlayer?.name}.</p>
-      ) : <p>{state.status === 'VOTING' ? 'Guessing is complete. Voting phase.' : 'Match finished.'}</p>}
+      ) : state.status === 'VOTING' ? (
+          <fieldset className="vote-options" disabled={busy || me.hasVoted}>
+            <legend>Who is the impostor?</legend>
+            <p role="status">
+              {me.hasVoted && 'Vote submitted. '}
+              {state.votesCast} of {state.players.length} players have voted.
+            </p>
+            {state.players.filter((player) => player.id !== playerId).map((player) => (
+                <label key={player.id} className="vote-option">
+                  <span>{player.name}</span>
+                  <input
+                      type="radio"
+                      name="vote"
+                      value={player.id}
+                      checked={(me.votedForPlayerId ?? selectedPlayerId) === player.id}
+                      onChange={() => setSelectedPlayerId(player.id)}
+                  />
+                </label>
+            ))}
+            <button
+                type="button"
+                disabled={busy || selectedPlayerId === null}
+                onClick={() => {
+                  if (selectedPlayerId !== null) {
+                    void onVote(selectedPlayerId)
+                  }
+                }}
+            >
+              Submit vote
+            </button>
+          </fieldset>
+      ) : <p>Match finished.</p>}
       {state.guesses.length > 0 && (
         <ul>
           {state.guesses.map((entry) => (

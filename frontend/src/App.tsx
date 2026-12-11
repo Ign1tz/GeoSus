@@ -100,6 +100,9 @@ export default function App() {
           onGuess={(text) => act(async () => {
             setMatch(await request<Match>('/matches/' + matchId + '/guesses', 'POST', session.token, { text }))
           })}
+          onVote={(targetPlayerId) => act(async () => {
+            setMatch(await request<Match>('/matches/' + matchId + '/votes', 'POST', session.token, { targetPlayerId },))
+          })}
         />
       )
     }

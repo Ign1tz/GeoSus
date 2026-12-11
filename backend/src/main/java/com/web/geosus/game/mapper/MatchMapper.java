@@ -42,13 +42,17 @@ public class MatchMapper {
                 .map(c -> new GuessDto(c.getPlayer().getId(), c.getPlayer().getName(), c.getRound(), c.getText()))
                 .toList();
 
+        int votesCast = (int) participants.stream()
+                .filter(player -> player.getVotedForPlayerId() != null)
+                .count();
+
         return new PublicMatchState(gameMatch.getId(), gameMatch.getStatus(), gameMatch.getCurrentRound(),
-                gameMatch.getMaxRounds(), currentPlayerId, players, guesses);
+                gameMatch.getMaxRounds(), currentPlayerId, players, guesses, votesCast);
     }
 
     public PrivatePlayerInfo mapToPrivatePlayerInfo(MatchPlayer matchPlayer) {
         GameMatch gameMatch = matchPlayer.getGameMatch();
         String image = matchPlayer.getRole() == Role.IMPOSTER ? gameMatch.getImposterImageUrl() : gameMatch.getImageUrl();
-        return new PrivatePlayerInfo(gameMatch.getId(), matchPlayer.getPlayer().getId(), matchPlayer.getRole(), image);
+        return new PrivatePlayerInfo(gameMatch.getId(), matchPlayer.getPlayer().getId(), matchPlayer.getRole(), image,  matchPlayer.getVotedForPlayerId() != null, matchPlayer.getVotedForPlayerId());
     }
 }

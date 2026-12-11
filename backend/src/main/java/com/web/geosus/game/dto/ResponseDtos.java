@@ -31,12 +31,13 @@ public final class ResponseDtos {
             int maxRounds,
             UUID currentPlayerId,
             List<MatchPlayerDto> players,
-            List<GuessDto> guesses
+            List<GuessDto> guesses,
+            int votesCast
     ) {
     }
 
     // private info for player with role and image
-    public record PrivatePlayerInfo(UUID matchId, UUID playerId, Role role, String imageUrl) {
+    public record PrivatePlayerInfo(UUID matchId, UUID playerId, Role role, String imageUrl, boolean hasVoted, UUID votedForPlayerId) {
     }
 
     // whole match info (public + private for player)

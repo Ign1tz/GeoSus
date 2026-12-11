@@ -1,8 +1,10 @@
 package com.web.geosus.game.web;
 
+import com.web.geosus.game.dto.RequestDtos;
 import com.web.geosus.game.dto.ResponseDtos.MatchViewDto;
 import com.web.geosus.game.dto.ResponseDtos.LobbyStatusDto;
 import com.web.geosus.game.dto.RequestDtos.SubmitGuessRequest;
+import com.web.geosus.game.dto.RequestDtos.SubmitVoteRequest;
 import com.web.geosus.game.service.GuessService;
 import com.web.geosus.game.service.MatchService;
 import com.web.geosus.game.service.LobbyService;
@@ -64,5 +66,12 @@ public class GameController {
                                    @RequestHeader(TOKEN) UUID token,
                                    @RequestBody SubmitGuessRequest request) {
         return guessService.submitGuess(matchId, token, request.text());
+    }
+
+    @PostMapping("/matches/{matchId}/votes")
+    public MatchViewDto submitVote(@PathVariable UUID matchId,
+                                   @RequestHeader(TOKEN) UUID token,
+                                   @RequestBody SubmitVoteRequest request) {
+        return matchService.submitVote(matchId, token, request.targetPlayerId());
     }
 }

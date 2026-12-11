@@ -95,4 +95,28 @@ public class MatchService {
     public MatchPlayer findRunningMatch(Player player) {
         return matchPlayerRepository.findFirstByPlayerIdAndGameMatchStatusIn(player.getId(), RUNNING).orElse(null);
     }
+
+    @Transactional
+    public MatchViewDto submitVote(UUID matchId, UUID token, UUID targetPlayerId) {
+        Player player = playerService.getPlayerByToken(token);
+        GameMatch match = getMatchById(matchId);
+
+        MatchPlayer voter = participatingPlayer(match, player);
+
+        if (match.getStatus() != MatchStatus.VOTING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Voting is not open.");
+        }
+
+        if (voter.getVotedForPlayerId() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You already voted.");
+        }
+
+        if (targetPlayerId == null ||
+                matchPlayerRepository.findByGameMatchIdAndPlayerId(matchId, targetPlayerId).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid vote target.");
+        }
+
+        voter.setVotedForPlayerId(targetPlayerId);
+        return mapper.mapToMatchViewDto(match, voter);
+    }
 }

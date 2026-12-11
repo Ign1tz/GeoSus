@@ -118,3 +118,49 @@ img {
   padding: 0;
   accent-color: #b6efd9;
 }
+
+.vote-options {
+  min-width: 0;
+  margin: 1.25rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.vote-options legend {
+  margin-bottom: 0.75rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.vote-option {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #3e5150;
+  border-radius: 0.5rem;
+  background: #0e1c1c;
+  cursor: pointer;
+}
+
+.vote-option + .vote-option {
+  margin-top: 0.5rem;
+}
+
+.vote-option:hover {
+  border-color: #6f8883;
+}
+
+.vote-option:has(input:checked) {
+  border-color: #b6efd9;
+  background: #203b35;
+}
+
+.vote-option input {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: #b6efd9;
+}
