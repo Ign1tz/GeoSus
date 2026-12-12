@@ -1,14 +1,9 @@
 package com.web.geosus.game.mapper;
 
-import com.web.geosus.game.dto.ResponseDtos;
-import com.web.geosus.game.dto.ResponseDtos.GuessDto;
-import com.web.geosus.game.dto.ResponseDtos.MatchPlayerDto;
-import com.web.geosus.game.dto.ResponseDtos.MatchViewDto;
-import com.web.geosus.game.dto.ResponseDtos.PrivatePlayerInfo;
-import com.web.geosus.game.dto.ResponseDtos.PublicMatchState;
-import com.web.geosus.game.dto.ResponseDtos.VoteResultDto;
+import com.web.geosus.game.dto.ResponseDtos.*;
 import com.web.geosus.game.model.entities.GameMatch;
 import com.web.geosus.game.model.entities.MatchPlayer;
+import com.web.geosus.game.model.enums.GameMode;
 import com.web.geosus.game.model.enums.MatchStatus;
 import com.web.geosus.game.model.enums.Role;
 import com.web.geosus.game.repository.GuessRepository;
@@ -58,20 +53,31 @@ public class MatchMapper {
                     .orElseThrow();
 
             UUID eliminatedPlayerId = gameMatch.getEliminatedPlayerId();
-            Role winner = imposterPlayerId.equals(eliminatedPlayerId)
+            boolean imposterCaught = imposterPlayerId.equals(eliminatedPlayerId);
+            boolean guessedLocation = gameMatch.getCrewmateLocation() != null
+                    && gameMatch.getCrewmateLocation().equals(gameMatch.getImposterLocationGuess());
+            Role winner = imposterCaught && !guessedLocation
                     ? Role.CREWMATE
                     : Role.IMPOSTER;
 
-            voteResult = new VoteResultDto(eliminatedPlayerId, imposterPlayerId, winner);
+            voteResult = new VoteResultDto(eliminatedPlayerId, imposterPlayerId, winner,
+                    gameMatch.getCrewmateLocation(), gameMatch.getImposterLocationGuess(), guessedLocation);
         }
 
-        return new PublicMatchState(gameMatch.getId(), gameMatch.getStatus(), gameMatch.getCurrentRound(),
+        return new PublicMatchState(gameMatch.getId(), gameMatch.getGameMode(), gameMatch.getStatus(), gameMatch.getCurrentRound(),
                 gameMatch.getMaxRounds(), currentPlayerId, players, guesses, votesCast, voteResult);
     }
 
     public PrivatePlayerInfo mapToPrivatePlayerInfo(MatchPlayer matchPlayer) {
         GameMatch gameMatch = matchPlayer.getGameMatch();
-        String image = matchPlayer.getRole() == Role.IMPOSTER ? gameMatch.getImposterImageUrl() : gameMatch.getImageUrl();
-        return new PrivatePlayerInfo(gameMatch.getId(), matchPlayer.getPlayer().getId(), matchPlayer.getRole(), image,  matchPlayer.getVotedForPlayerId() != null, matchPlayer.getVotedForPlayerId());
+        boolean imposter = matchPlayer.getRole() == Role.IMPOSTER;
+        // BLIND_IMPOSTER: imposter sees no image
+        String image = imposter ? gameMatch.getImposterImageUrl() : gameMatch.getImageUrl();
+        // HIDDEN_ROLES: reveal role when voting over
+        boolean roleRevealed = gameMatch.getGameMode() != GameMode.HIDDEN_ROLES
+                || gameMatch.getStatus() == MatchStatus.IMPOSTER_GUESS
+                || gameMatch.getStatus() == MatchStatus.FINISHED;
+        Role role = roleRevealed ? matchPlayer.getRole() : null;
+        return new PrivatePlayerInfo(gameMatch.getId(), matchPlayer.getPlayer().getId(), role, image,  matchPlayer.getVotedForPlayerId() != null, matchPlayer.getVotedForPlayerId());
     }
 }

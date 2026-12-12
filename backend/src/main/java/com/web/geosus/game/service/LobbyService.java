@@ -4,18 +4,14 @@ import com.web.geosus.game.dto.ResponseDtos.LobbyPlayerDto;
 import com.web.geosus.game.dto.ResponseDtos.LobbyStatusDto;
 import com.web.geosus.game.model.entities.MatchPlayer;
 import com.web.geosus.game.model.entities.Player;
+import com.web.geosus.game.model.enums.GameMode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -31,7 +27,22 @@ public class LobbyService {
     private final Map<String, Lobby> lobbies = new HashMap<>();
     private final Map<UUID, Lobby> memberships = new HashMap<>();
 
-    private record Lobby(String code, UUID voiceRoomId, List<Player> players) {
+    private static final class Lobby {
+        private final String code;
+        private final UUID voiceRoomId;
+        private final List<Player> players = new ArrayList<>();
+        private GameMode gameMode = GameMode.HIDDEN_ROLES;
+        private UUID matchId; // running match of this lobby
+
+        Lobby(String code, UUID voiceRoomId) {
+            this.code = code;
+            this.voiceRoomId = voiceRoomId;
+        }
+
+        String code() { return code; }
+        UUID voiceRoomId() { return voiceRoomId; }
+        List<Player> players() { return players; }
+
         UUID hostId() {
             return players.getFirst().getId();
         }
@@ -54,7 +65,7 @@ public class LobbyService {
             code = generated.toString();
         } while (lobbies.containsKey(code));
 
-        Lobby lobby = new Lobby(code, UUID.randomUUID(), new ArrayList<>());
+        Lobby lobby = new Lobby(code, UUID.randomUUID());
         lobbies.put(code, lobby);
         addPlayer(lobby, player);
         return view(lobby);
@@ -70,6 +81,9 @@ public class LobbyService {
             return view(lobby);
         }
         checkAvailable(player);
+        if (inMatch(lobby)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This lobby is currently playing a match.");
+        }
         if (lobby.players().size() >= MAX_PLAYERS) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Lobby is full.");
         }
@@ -81,7 +95,7 @@ public class LobbyService {
         Player player = playerService.getPlayerByToken(token);
         Lobby lobby = memberships.get(player.getId());
         if (lobby != null) {
-            return view(lobby);
+            return inMatch(lobby) ? outsideLobby(lobby.matchId, lobby.voiceRoomId()) : view(lobby);
         }
         MatchPlayer running = matchService.findRunningMatch(player);
         return running == null ? outsideLobby(null, null)
@@ -100,10 +114,32 @@ public class LobbyService {
         return status(token);
     }
 
+    public synchronized LobbyStatusDto setGameMode(UUID token, GameMode gameMode) {
+        Player player = playerService.getPlayerByToken(token);
+        Lobby lobby = memberships.get(player.getId());
+        if (lobby == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Not in a lobby.");
+        }
+        if (!lobby.hostId().equals(player.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the host can change the game mode.");
+        }
+        if (gameMode == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid game mode.");
+        }
+        if (inMatch(lobby)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Match is still running.");
+        }
+        lobby.gameMode = gameMode;
+        return view(lobby);
+    }
+
     public synchronized LobbyStatusDto start(UUID token) {
         Player player = playerService.getPlayerByToken(token);
         Lobby lobby = memberships.get(player.getId());
         if (lobby == null) {
+            return status(token);
+        }
+        if (inMatch(lobby)) {
             return status(token);
         }
         if (!lobby.hostId().equals(player.getId())) {
@@ -113,12 +149,21 @@ public class LobbyService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "At least " + MIN_PLAYERS + " players are required to start.");
         }
 
-        UUID matchId = matchService.createMatch(lobby.players().stream()
+        lobby.matchId = matchService.createMatch(lobby.players().stream()
                 .map(member -> playerService.getPlayerById(member.getId()))
-                .toList(), lobby.voiceRoomId()).getId();
-        lobbies.remove(lobby.code());
-        lobby.players().forEach(member -> memberships.remove(member.getId()));
-        return outsideLobby(matchId, lobby.voiceRoomId());
+                .toList(), lobby.voiceRoomId(), lobby.gameMode).getId();
+        return outsideLobby(lobby.matchId, lobby.voiceRoomId());
+    }
+
+    private boolean inMatch(Lobby lobby) {
+        if (lobby.matchId == null) {
+            return false;
+        }
+        if (matchService.isFinished(lobby.matchId)) {
+            lobby.matchId = null;
+            return false;
+        }
+        return true;
     }
 
     private void checkAvailable(Player player) {
@@ -136,10 +181,10 @@ public class LobbyService {
         List<LobbyPlayerDto> players = lobby.players().stream()
                 .map(player -> new LobbyPlayerDto(player.getId(), player.getName()))
                 .toList();
-        return new LobbyStatusDto(lobby.code(), lobby.hostId(), players, MIN_PLAYERS, MAX_PLAYERS, null, lobby.voiceRoomId());
+        return new LobbyStatusDto(lobby.code(), lobby.hostId(), players, MIN_PLAYERS, MAX_PLAYERS, null, lobby.voiceRoomId(), lobby.gameMode);
     }
 
     private LobbyStatusDto outsideLobby(UUID matchId, UUID voiceRoomId) {
-        return new LobbyStatusDto(null, null, List.of(), MIN_PLAYERS, MAX_PLAYERS, matchId, voiceRoomId);
+        return new LobbyStatusDto(null, null, List.of(), MIN_PLAYERS, MAX_PLAYERS, matchId, voiceRoomId, null);
     }
 }

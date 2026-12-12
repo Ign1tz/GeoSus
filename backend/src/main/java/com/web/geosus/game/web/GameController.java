@@ -1,27 +1,22 @@
 package com.web.geosus.game.web;
 
+import com.web.geosus.api.ApiLocations;
 import com.web.geosus.api.HTTPClient;
-import com.web.geosus.game.dto.ResponseDtos.MatchViewDto;
-import com.web.geosus.game.dto.ResponseDtos.LobbyStatusDto;
+import com.web.geosus.game.dto.RequestDtos.SetGameModeRequest;
 import com.web.geosus.game.dto.RequestDtos.SubmitGuessRequest;
+import com.web.geosus.game.dto.RequestDtos.SubmitImposterGuessRequest;
+import com.web.geosus.game.dto.RequestDtos.SubmitVoteRequest;
+import com.web.geosus.game.dto.ResponseDtos.LobbyStatusDto;
+import com.web.geosus.game.dto.ResponseDtos.MatchViewDto;
 import com.web.geosus.game.service.ApiService;
 import com.web.geosus.game.service.GuessService;
-import com.web.geosus.game.service.MatchService;
 import com.web.geosus.game.service.LobbyService;
+import com.web.geosus.game.service.MatchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -72,6 +67,11 @@ public class GameController {
         return lobbyService.start(token);
     }
 
+    @PutMapping("/lobbies/current/mode")
+    public LobbyStatusDto setGameMode(@RequestHeader(TOKEN) UUID token, @RequestBody SetGameModeRequest request) {
+        return lobbyService.setGameMode(token, request.gameMode());
+    }
+
     @DeleteMapping("/lobbies/current")
     public LobbyStatusDto leaveLobby(@RequestHeader(TOKEN) UUID token) {
         return lobbyService.leave(token);
@@ -99,5 +99,17 @@ public class GameController {
                                    @RequestHeader(TOKEN) UUID token,
                                    @RequestBody SubmitVoteRequest request) {
         return matchService.submitVote(matchId, token, request.targetPlayerId());
+    }
+
+    @PostMapping("/matches/{matchId}/imposter-guess")
+    public MatchViewDto submitImposterGuess(@PathVariable UUID matchId,
+                                            @RequestHeader(TOKEN) UUID token,
+                                            @RequestBody SubmitImposterGuessRequest request) {
+        return matchService.submitImposterGuess(matchId, token, request.location());
+    }
+
+    @GetMapping("/locations")
+    public List<String> getLocations() {
+        return ApiLocations.LOCATIONS.stream().map(ApiService.Location::name).toList();
     }
 }

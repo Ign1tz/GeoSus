@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import { request } from './api'
-import type { Lobby, Match, Session } from './api'
+import {useEffect, useState} from 'react'
+import type {Lobby, Match, Session} from './api'
+import {request} from './api'
 import VoiceChat from './components/VoiceChat'
 import GamePage from './pages/GamePage'
 import LobbyPage from './pages/LobbyPage'
@@ -103,6 +103,14 @@ export default function App() {
           onVote={(targetPlayerId) => act(async () => {
             setMatch(await request<Match>('/matches/' + matchId + '/votes', 'POST', session.token, { targetPlayerId },))
           })}
+          onBackToLobby={() => void act(async () => {
+            const updated = await request<Lobby>('/lobbies/current', 'GET', session.token)
+            setMatch(null)
+            setLobby(updated)
+          })}
+          onImposterGuess={(location) => act(async () => {
+            setMatch(await request<Match>('/matches/' + matchId + '/imposter-guess', 'POST', session.token, { location }))
+          })}
         />
       )
     }
@@ -115,6 +123,9 @@ export default function App() {
           busy={busy}
           onStart={() => changeLobby('/lobbies/current/start')}
           onLeave={() => changeLobby('/lobbies/current', 'DELETE')}
+          onChangeMode={(gameMode) => void act(async () => {
+            setLobby(await request<Lobby>('/lobbies/current/mode', 'PUT', session.token, { gameMode }))
+          })}
         />
       )
     }

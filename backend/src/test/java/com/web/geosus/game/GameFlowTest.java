@@ -2,13 +2,10 @@ package com.web.geosus.game;
 
 import com.web.geosus.game.dto.ResponseDtos.AuthResponse;
 import com.web.geosus.game.dto.ResponseDtos.PublicMatchState;
+import com.web.geosus.game.model.enums.GameMode;
 import com.web.geosus.game.model.enums.MatchStatus;
 import com.web.geosus.game.model.enums.Role;
-import com.web.geosus.game.service.ApiService;
-import com.web.geosus.game.service.AuthService;
-import com.web.geosus.game.service.GuessService;
-import com.web.geosus.game.service.MatchService;
-import com.web.geosus.game.service.LobbyService;
+import com.web.geosus.game.service.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,6 +23,7 @@ import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest
@@ -49,33 +47,110 @@ class GameFlowTest {
 
     @BeforeEach
     void stubImages() {
-        when(apiService.pickMatchImages())
-                .thenReturn(new ApiService.MatchImages("https://img/crewmate.jpg", "https://img/imposter.jpg"));
+        when(apiService.pickMatchImages(anyBoolean())).thenAnswer(invocation -> new ApiService.MatchImages(
+                "https://img/crewmate.jpg", "Wien",
+                invocation.<Boolean>getArgument(0) ? "https://img/imposter.jpg" : null));
     }
 
     @Test
-    void crewmatesShareOneImageAndImposterGetsAnother() {
+    void hiddenRolesExactlyOnePlayerGetsAnotherImageAndNobodySeesARole() {
         List<AuthResponse> players = registerPlayers();
-        UUID matchId = startLobbyMatch(players);
+        UUID matchId = startLobbyMatch(players, GameMode.HIDDEN_ROLES);
 
+        long imposterImages = players.stream()
+                .map(p -> matchService.getMatchView(matchId, p.token()).me())
+                .peek(me -> assertThat(me.role()).isNull())
+                .filter(me -> me.imageUrl().equals("https://img/imposter.jpg"))
+                .count();
+        assertThat(imposterImages).isEqualTo(1);
+        assertThat(matchService.getMatchView(matchId, players.getFirst().token()).state().gameMode())
+                .isEqualTo(GameMode.HIDDEN_ROLES);
+    }
+
+    @Test
+    void blindImposterKnowsRoleAndSeesNoImage() {
+        List<AuthResponse> players = registerPlayers();
+        UUID matchId = startLobbyMatch(players, GameMode.BLIND_IMPOSTER);
+
+        long imposters = 0;
         for (AuthResponse p : players) {
             var me = matchService.getMatchView(matchId, p.token()).me();
-            String expected = me.role() == Role.IMPOSTER ? "https://img/imposter.jpg" : "https://img/crewmate.jpg";
-            assertThat(me.imageUrl()).isEqualTo(expected);
+            assertThat(me.role()).isNotNull();
+            if (me.role() == Role.IMPOSTER) {
+                imposters++;
+                assertThat(me.imageUrl()).isNull();
+            } else {
+                assertThat(me.imageUrl()).isEqualTo("https://img/crewmate.jpg");
+            }
         }
+        assertThat(imposters).isEqualTo(1);
     }
 
     @Test
-    void threeLobbyPlayersGetAMatchWithExactlyOneImposter() {
+    void onlyTheHostCanChangeTheGameMode() {
         List<AuthResponse> players = registerPlayers();
+        String code = lobbyService.create(players.getFirst().token()).code();
+        lobbyService.join(players.get(1).token(), code);
 
-        UUID matchId = startLobbyMatch(players);
+        assertThat(lobbyService.status(players.getFirst().token()).gameMode()).isEqualTo(GameMode.HIDDEN_ROLES);
+        assertThatThrownBy(() -> lobbyService.setGameMode(players.get(1).token(), GameMode.BLIND_IMPOSTER))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThat(lobbyService.setGameMode(players.getFirst().token(), GameMode.BLIND_IMPOSTER).gameMode())
+                .isEqualTo(GameMode.BLIND_IMPOSTER);
+        lobbyService.leave(players.get(1).token());
+        lobbyService.leave(players.getFirst().token());
+    }
 
-        assertThat(matchId).isNotNull();
-        long imposters = players.stream()
-                .filter(p -> matchService.getMatchView(matchId, p.token()).me().role() == Role.IMPOSTER)
-                .count();
-        assertThat(imposters).isEqualTo(1);
+    @Test
+    void hiddenRoleIsRevealedForTheFinalGuessAndCorrectGuessWins() {
+        List<AuthResponse> players = registerPlayers();
+        UUID matchId = startLobbyMatch(players, GameMode.HIDDEN_ROLES);
+        for (int i = 0; i < players.size() * 3; i++) {
+            guessService.submitGuess(matchId, currentPlayer(matchId, players).token(), "Baguette");
+        }
+        AuthResponse imposter = players.stream()
+                .filter(p -> matchService.getMatchView(matchId, p.token()).me().imageUrl().equals("https://img/imposter.jpg"))
+                .findFirst().orElseThrow();
+        for (AuthResponse p : players) {
+            UUID target = p == imposter ? players.stream().filter(o -> o != imposter).findFirst().orElseThrow().id() : imposter.id();
+            matchService.submitVote(matchId, p.token(), target);
+        }
+
+        var view = matchService.getMatchView(matchId, imposter.token());
+        assertThat(view.state().status()).isEqualTo(MatchStatus.IMPOSTER_GUESS);
+        assertThat(view.me().role()).isEqualTo(Role.IMPOSTER);
+
+        matchService.submitImposterGuess(matchId, imposter.token(), "Wien");
+        var result = matchService.getMatchView(matchId, imposter.token()).state().voteResult();
+        assertThat(result.eliminatedPlayerId()).isEqualTo(imposter.id());
+        assertThat(result.imposterGuessedLocation()).isTrue();
+        assertThat(result.winner()).isEqualTo(Role.IMPOSTER);
+
+        String code = null;
+        for (AuthResponse p : players) {
+            var lobby = lobbyService.status(p.token());
+            assertThat(lobby.matchId()).isNull();
+            assertThat(lobby.code()).isNotNull();
+            assertThat(lobby.players()).hasSize(players.size());
+            if (code != null) assertThat(lobby.code()).isEqualTo(code);
+            code = lobby.code();
+        }
+        UUID secondMatch = lobbyService.start(players.getFirst().token()).matchId();
+        assertThat(secondMatch).isNotNull().isNotEqualTo(matchId);
+    }
+
+    @Test
+    void nobodyCanJoinALobbyWhileItsMatchIsRunning() {
+        List<AuthResponse> players = registerPlayers();
+        String code = lobbyService.create(players.getFirst().token()).code();
+        lobbyService.join(players.get(1).token(), code);
+        lobbyService.join(players.get(2).token(), code);
+        lobbyService.start(players.getFirst().token());
+
+        AuthResponse latecomer = register();
+        assertThatThrownBy(() -> lobbyService.join(latecomer.token(), code))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
     }
 
     @ParameterizedTest
@@ -161,8 +236,13 @@ class GameFlowTest {
     }
 
     private UUID startLobbyMatch(List<AuthResponse> players) {
+        return startLobbyMatch(players, GameMode.HIDDEN_ROLES);
+    }
+
+    private UUID startLobbyMatch(List<AuthResponse> players, GameMode gameMode) {
         AuthResponse host = players.getFirst();
         String code = lobbyService.create(host.token()).code();
+        lobbyService.setGameMode(host.token(), gameMode);
         assertThatThrownBy(() -> lobbyService.start(host.token())).isInstanceOf(ResponseStatusException.class);
         lobbyService.join(players.get(1).token(), code.toLowerCase(Locale.ROOT));
         assertThatThrownBy(() -> lobbyService.start(host.token())).isInstanceOf(ResponseStatusException.class);

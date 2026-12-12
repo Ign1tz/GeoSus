@@ -1,6 +1,5 @@
 package com.web.geosus.game.service;
 
-import com.web.geosus.api.ApiLocations;
 import com.web.geosus.api.HTTPClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -10,11 +9,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
-import java.util.Random;
+import java.util.*;
 
 import static com.web.geosus.api.ApiLocations.LOCATIONS;
 
@@ -27,7 +22,7 @@ public class ApiService {
 
     private static final double DELTA = 0.005;
 
-    public record MatchImages(String crewmateImageUrl, String imposterImageUrl) { }
+    public record MatchImages(String crewmateImageUrl, String crewmateLocation, String imposterImageUrl) { }
 
     private final HTTPClient httpClient;
     private final Random random = new SecureRandom();
@@ -36,15 +31,25 @@ public class ApiService {
         return LOCATIONS.get(random.nextInt(LOCATIONS.size()));
     }
 
-    public MatchImages pickMatchImages() {
+    public MatchImages pickMatchImages(boolean withImposterImage) {
         List<Location> candidates = new ArrayList<>(LOCATIONS);
         Collections.shuffle(candidates, random);
 
-        List<String> found = new ArrayList<>(2);
+        String crewmateUrl = null;
+        String crewmateLocation = null;
         for (Location location : candidates) {
-            randomImageUrl(location).ifPresent(found::add);
-            if (found.size() == 2) {
-                return new MatchImages(found.get(0), found.get(1));
+            Optional<String> url = randomImageUrl(location);
+            if (url.isEmpty()) {
+                continue;
+            }
+            if (crewmateUrl == null) {
+                crewmateUrl = url.get();
+                crewmateLocation = location.name();
+                if (!withImposterImage) {
+                    return new MatchImages(crewmateUrl, crewmateLocation, null);
+                }
+            } else {
+                return new MatchImages(crewmateUrl, crewmateLocation, url.get());
             }
         }
         throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No Mapillary images available.");

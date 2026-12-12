@@ -1,5 +1,6 @@
 package com.web.geosus.game.model.entities;
 
+import com.web.geosus.game.model.enums.GameMode;
 import com.web.geosus.game.model.enums.MatchStatus;
 
 import jakarta.persistence.*;
@@ -43,12 +44,16 @@ public class GameMatch {
     @Column(name = "max_rounds", nullable = false)
     private int maxRounds;
 
-    // Mapillary-Thumbnail-URLs sind signiert und deutlich laenger als 255 Zeichen
     @Column(nullable = false, length = 2048)
     private String imageUrl;
 
-    @Column(nullable = false, length = 2048)
+    @Column(length = 2048)
     private String imposterImageUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private GameMode gameMode = GameMode.HIDDEN_ROLES;
 
     @Column(nullable = false)
     @Builder.Default
@@ -59,4 +64,10 @@ public class GameMatch {
 
     @Column(name = "eliminated_player_id")
     private UUID eliminatedPlayerId;
+
+    @Column(nullable = false)
+    private String crewmateLocation;
+
+    @Column(name = "imposter_location_guess")
+    private String imposterLocationGuess;
 }

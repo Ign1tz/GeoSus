@@ -1,6 +1,7 @@
-﻿import { useState } from 'react'
-import type { FormEvent } from 'react'
-import type { Match } from '../api'
+import type {FormEvent} from 'react'
+import {useEffect, useState} from 'react'
+import {type Match, request} from '../api'
+import LocationPicker from '../components/LocationPicker'
 
 type Props = {
   match: Match | null
@@ -8,11 +9,20 @@ type Props = {
   busy: boolean
   onGuess: (guess: string) => Promise<boolean>
   onVote: (targetPlayerId: string) => Promise<boolean>
+  onImposterGuess: (location: string) => Promise<boolean>
+  onBackToLobby: () => void
 }
 
-export default function GamePage({ match, playerId, busy, onGuess, onVote }: Props) {
+export default function GamePage({ match, playerId, busy, onGuess, onVote, onImposterGuess, onBackToLobby }: Props) {
   const [guess, setGuess] = useState('')
+  const [locations, setLocations] = useState<string[] | null>(null)
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null) // for voting
+  const isImposterGuess = match?.state.status === 'IMPOSTER_GUESS'
+
+  useEffect(() => {
+    if (!isImposterGuess || locations !== null) return
+    request<string[]>('/locations').then(setLocations).catch(() => setLocations([]))
+  }, [isImposterGuess, locations])
 
   if (!match) return <p role="status">Loading match…</p>
 
@@ -24,6 +34,7 @@ export default function GamePage({ match, playerId, busy, onGuess, onVote }: Pro
   const imposter = state.players.find(
       (player) => player.id === result?.imposterPlayerId,
   )
+
   const currentPlayer = state.players.find((player) => player.id === state.currentPlayerId)
 
   async function submitGuess(event: FormEvent<HTMLFormElement>) {
@@ -34,8 +45,20 @@ export default function GamePage({ match, playerId, busy, onGuess, onVote }: Pro
   return (
     <section aria-labelledby="game-heading">
       <h2 id="game-heading">Round {state.currentRound} of {state.maxRounds}</h2>
-      <p>Your role is {me.role.toLowerCase()}.</p>
-      {/^(https?:\/\/|\/)/.test(me.imageUrl) && <img src={me.imageUrl} alt="Location clue" />}
+      <div className="role-banner">
+        {me.role === null ? (
+          <p><strong>Your role is secret.</strong> One of you sees a different place than everyone else — find out who. It might be you.</p>
+        ) : me.role === 'IMPOSTER' ? (
+          <p><strong>You are the imposter.</strong>{' '}
+            {me.imageUrl === null
+              ? "You see no image — listen to the others' guesses and blend in."
+              : 'Your image shows a different place — blend in.'}
+          </p>
+        ) : <p><strong>You are a crewmate.</strong> Find the imposter.</p>}
+      </div>
+      {me.imageUrl === null ? (
+        <div className="no-image" aria-label="No image for you">?</div>
+      ) : /^(https?:\/\/|\/)/.test(me.imageUrl) && <img src={me.imageUrl} alt="Location clue" />}
       {state.status === 'GUESSING' ? (
         state.currentPlayerId === playerId ? (
           <form onSubmit={submitGuess}>
@@ -74,6 +97,10 @@ export default function GamePage({ match, playerId, busy, onGuess, onVote }: Pro
               Submit vote
             </button>
           </fieldset>
+      ) : state.status === 'IMPOSTER_GUESS' ? (
+          me.role === 'IMPOSTER' ? (
+              <LocationPicker locations={locations} busy={busy} onSubmit={(location) => void onImposterGuess(location)} />
+          ) : <p role="status" className="waiting">The imposter is guessing your location…</p>
       ) : result ? (
           <section aria-labelledby="vote-result-heading">
             <h3 id="vote-result-heading">
@@ -87,8 +114,21 @@ export default function GamePage({ match, playerId, busy, onGuess, onVote }: Pro
             </p>
 
             {imposter && <p>{imposter.name} was the imposter.</p>}
+
+            <p>The crew's location was {result.crewmateLocation}.</p>
+            <p>
+              The imposter guessed {result.imposterLocationGuess ?? '—'}
+              {result.imposterGuessedLocation ? ' — correct!' : ' — wrong.'}
+            </p>
+
+            <button type="button" disabled={busy} onClick={onBackToLobby}>Back to menu</button>
           </section>
-      ) : <p>Match finished.</p>}
+      ) : (
+          <>
+            <p>Match finished.</p>
+            <button type="button" disabled={busy} onClick={onBackToLobby}>Back to menu</button>
+          </>
+      )}
       {state.guesses.length > 0 && (
         <ul>
           {state.guesses.map((entry) => (

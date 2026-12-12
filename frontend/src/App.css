@@ -164,3 +164,110 @@ img {
   padding: 0;
   accent-color: #b6efd9;
 }
+
+.location-guess {
+  display: grid;
+  gap: 1rem;
+  justify-items: stretch;
+  margin: 1.25rem 0;
+  padding: 1rem;
+  border: 1px solid #b6efd9;
+  border-radius: 0.6rem;
+  background: #203b35;
+}
+
+.location-guess h3 {
+  margin: 0 0 0.25rem;
+}
+
+.location-guess p {
+  margin: 0;
+}
+
+.location-guess button {
+  justify-self: start;
+}
+
+.combobox {
+  position: relative;
+}
+
+.combobox input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.combobox input:focus {
+  outline: none;
+  border-color: #b6efd9;
+}
+
+.combobox-list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  right: 0;
+  max-height: 14rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid #6f8883;
+  border-radius: 0.5rem;
+  background: #0e1c1c;
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.4);
+}
+
+.combobox-list li {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.35rem;
+  cursor: pointer;
+}
+
+.combobox-list li.active {
+  background: #203b35;
+  color: #b6efd9;
+}
+
+.combobox-empty {
+  margin: 0.5rem 0 0;
+  color: #9fb5b0;
+  font-size: 0.9em;
+}
+
+.waiting {
+  padding: 0.75rem 1rem;
+  border: 1px dashed #6f8883;
+  border-radius: 0.5rem;
+}
+
+.mode-options small {
+  display: block;
+  margin-top: 0.15rem;
+  color: #9fb5b0;
+}
+
+.role-banner {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid #b6efd9;
+  border-radius: 0.4rem;
+  background: #203b35;
+}
+
+.role-banner p {
+  margin: 0;
+}
+
+.no-image {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  border: 1px dashed #6f8883;
+  border-radius: 0.6rem;
+  background: #0e1c1c;
+  color: #6f8883;
+  font-size: 4rem;
+  font-weight: 700;
+}

@@ -1,5 +1,7 @@
 type Player = { id: string; name: string }
 
+export type GameMode = 'HIDDEN_ROLES' | 'BLIND_IMPOSTER'
+
 export type Session = Player & { token: string }
 
 export type Lobby = {
@@ -10,10 +12,12 @@ export type Lobby = {
   maxPlayers: number
   matchId: string | null
   voiceRoomId: string | null
+  gameMode: GameMode | null
 }
 
 export type Match = {
   state: {
+    gameMode: GameMode
     status: string
     currentRound: number
     maxRounds: number
@@ -25,10 +29,17 @@ export type Match = {
       eliminatedPlayerId: string | null
       imposterPlayerId: string
       winner: 'CREWMATE' | 'IMPOSTER'
+      crewmateLocation: string
+      imposterLocationGuess: string | null
+      imposterGuessedLocation: boolean
     } | null
   }
   me: {
-    role: string; imageUrl: string, hasVoted: boolean, votedForPlayerId: string | null}
+    role: 'CREWMATE' | 'IMPOSTER' | null // HIDDEN_ROLES -> role is null for everyone while guessing
+    imageUrl: string | null // BLIND_IMPOSTER -> imageUrl is null for imposter
+    hasVoted: boolean
+    votedForPlayerId: string | null
+  }
 }
 
 export async function request<T>(path: string, method = 'GET', token?: string, body?: object): Promise<T> {

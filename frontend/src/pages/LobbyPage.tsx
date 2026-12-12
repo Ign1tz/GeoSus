@@ -1,4 +1,17 @@
-import type { Lobby } from '../api'
+import type {GameMode, Lobby} from '../api'
+
+const GAME_MODES: { id: GameMode; name: string; description: string }[] = [
+  {
+    id: 'HIDDEN_ROLES',
+    name: 'Hidden roles',
+    description: 'Nobody knows their role. One player sees a different place — find out who.',
+  },
+  {
+    id: 'BLIND_IMPOSTER',
+    name: 'Blind imposter',
+    description: 'Everyone knows their role. The imposter sees no image and has to bluff along.',
+  },
+]
 
 type Props = {
   lobby: Lobby
@@ -6,9 +19,10 @@ type Props = {
   busy: boolean
   onStart: () => void
   onLeave: () => void
+  onChangeMode: (gameMode: GameMode) => void
 }
 
-export default function LobbyPage({ lobby, playerId, busy, onStart, onLeave }: Props) {
+export default function LobbyPage({ lobby, playerId, busy, onStart, onLeave, onChangeMode }: Props) {
   const isHost = lobby.hostId === playerId
   const canStart = lobby.players.length >= lobby.minPlayers
 
@@ -22,6 +36,24 @@ export default function LobbyPage({ lobby, playerId, busy, onStart, onLeave }: P
           <li key={player.id}>{player.name}{player.id === lobby.hostId && ' (host)'}</li>
         ))}
       </ul>
+      <fieldset className="vote-options mode-options" disabled={busy || !isHost}>
+        <legend>Game mode{!isHost && ' (chosen by the host)'}</legend>
+        {GAME_MODES.map((mode) => (
+          <label key={mode.id} className="vote-option">
+            <span>
+              <strong>{mode.name}</strong>
+              <small>{mode.description}</small>
+            </span>
+            <input
+              type="radio"
+              name="game-mode"
+              value={mode.id}
+              checked={lobby.gameMode === mode.id}
+              onChange={() => onChangeMode(mode.id)}
+            />
+          </label>
+        ))}
+      </fieldset>
       <div className="actions">
         {isHost ? (
           <button disabled={busy || !canStart} onClick={onStart}>Start match</button>
