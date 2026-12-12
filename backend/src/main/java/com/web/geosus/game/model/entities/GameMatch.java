@@ -55,4 +55,7 @@ public class GameMatch {
 
     @Version
     private long version;
+
+    @Column(name = "eliminated_player_id")
+    private UUID eliminatedPlayerId;
 }

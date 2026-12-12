@@ -21,10 +21,14 @@ export type Match = {
     players: Player[]
     guesses: { playerId: string; playerName: string; round: number; text: string }[]
     votesCast: number
-    votedForPlayerId: string | null
+    voteResult: {
+      eliminatedPlayerId: string | null
+      imposterPlayerId: string
+      winner: 'CREWMATE' | 'IMPOSTER'
+    } | null
   }
   me: {
-    role: string; imageUrl: string, hasVoted: boolean, votedForPlayerId: string}
+    role: string; imageUrl: string, hasVoted: boolean, votedForPlayerId: string | null}
 }
 
 export async function request<T>(path: string, method = 'GET', token?: string, body?: object): Promise<T> {

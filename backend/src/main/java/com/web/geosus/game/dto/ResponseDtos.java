@@ -32,7 +32,8 @@ public final class ResponseDtos {
             UUID currentPlayerId,
             List<MatchPlayerDto> players,
             List<GuessDto> guesses,
-            int votesCast
+            int votesCast,
+            VoteResultDto voteResult
     ) {
     }
 
@@ -45,5 +46,9 @@ public final class ResponseDtos {
     }
 
     public record PlayerMessage(String type, Object payload) {
+    }
+
+    public record VoteResultDto(UUID eliminatedPlayerId, UUID imposterPlayerId, Role winner) {
+
     }
 }

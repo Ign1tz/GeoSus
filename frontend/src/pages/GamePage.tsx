@@ -17,6 +17,13 @@ export default function GamePage({ match, playerId, busy, onGuess, onVote }: Pro
   if (!match) return <p role="status">Loading match…</p>
 
   const { state, me } = match
+  const result = state.voteResult
+  const eliminatedPlayer = state.players.find(
+      (player) => player.id === result?.eliminatedPlayerId,
+  )
+  const imposter = state.players.find(
+      (player) => player.id === result?.imposterPlayerId,
+  )
   const currentPlayer = state.players.find((player) => player.id === state.currentPlayerId)
 
   async function submitGuess(event: FormEvent<HTMLFormElement>) {
@@ -67,6 +74,20 @@ export default function GamePage({ match, playerId, busy, onGuess, onVote }: Pro
               Submit vote
             </button>
           </fieldset>
+      ) : result ? (
+          <section aria-labelledby="vote-result-heading">
+            <h3 id="vote-result-heading">
+              {result.winner === 'CREWMATE' ? 'Crew wins!' : 'Imposter wins!'}
+            </h3>
+
+            <p>
+              {eliminatedPlayer
+                  ? `${eliminatedPlayer.name} was voted out.`
+                  : 'Tie. Nobody was voted out.'}
+            </p>
+
+            {imposter && <p>{imposter.name} was the imposter.</p>}
+          </section>
       ) : <p>Match finished.</p>}
       {state.guesses.length > 0 && (
         <ul>

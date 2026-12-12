@@ -1,10 +1,12 @@
 package com.web.geosus.game.mapper;
 
+import com.web.geosus.game.dto.ResponseDtos;
 import com.web.geosus.game.dto.ResponseDtos.GuessDto;
 import com.web.geosus.game.dto.ResponseDtos.MatchPlayerDto;
 import com.web.geosus.game.dto.ResponseDtos.MatchViewDto;
 import com.web.geosus.game.dto.ResponseDtos.PrivatePlayerInfo;
 import com.web.geosus.game.dto.ResponseDtos.PublicMatchState;
+import com.web.geosus.game.dto.ResponseDtos.VoteResultDto;
 import com.web.geosus.game.model.entities.GameMatch;
 import com.web.geosus.game.model.entities.MatchPlayer;
 import com.web.geosus.game.model.enums.MatchStatus;
@@ -46,8 +48,25 @@ public class MatchMapper {
                 .filter(player -> player.getVotedForPlayerId() != null)
                 .count();
 
+        VoteResultDto voteResult = null;
+
+        if (gameMatch.getStatus() == MatchStatus.FINISHED) {
+            UUID imposterPlayerId = participants.stream()
+                    .filter(participant -> participant.getRole() == Role.IMPOSTER)
+                    .map(participant -> participant.getPlayer().getId())
+                    .findFirst()
+                    .orElseThrow();
+
+            UUID eliminatedPlayerId = gameMatch.getEliminatedPlayerId();
+            Role winner = imposterPlayerId.equals(eliminatedPlayerId)
+                    ? Role.CREWMATE
+                    : Role.IMPOSTER;
+
+            voteResult = new VoteResultDto(eliminatedPlayerId, imposterPlayerId, winner);
+        }
+
         return new PublicMatchState(gameMatch.getId(), gameMatch.getStatus(), gameMatch.getCurrentRound(),
-                gameMatch.getMaxRounds(), currentPlayerId, players, guesses, votesCast);
+                gameMatch.getMaxRounds(), currentPlayerId, players, guesses, votesCast, voteResult);
     }
 
     public PrivatePlayerInfo mapToPrivatePlayerInfo(MatchPlayer matchPlayer) {

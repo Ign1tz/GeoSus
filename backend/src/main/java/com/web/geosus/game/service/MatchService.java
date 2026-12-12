@@ -17,11 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Random;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -96,10 +92,13 @@ public class MatchService {
         return matchPlayerRepository.findFirstByPlayerIdAndGameMatchStatusIn(player.getId(), RUNNING).orElse(null);
     }
 
+
     @Transactional
     public MatchViewDto submitVote(UUID matchId, UUID token, UUID targetPlayerId) {
         Player player = playerService.getPlayerByToken(token);
-        GameMatch match = getMatchById(matchId);
+        GameMatch match = matchRepository.findByIdForUpdate(matchId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Match not found."));
 
         MatchPlayer voter = participatingPlayer(match, player);
 
@@ -116,7 +115,38 @@ public class MatchService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid vote target.");
         }
 
+        if (player.getId().equals(targetPlayerId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "You cannot vote for yourself.");
+        }
+
         voter.setVotedForPlayerId(targetPlayerId);
+
+        List<MatchPlayer> participants = matchPlayerRepository.findByGameMatchIdOrderByTurnOrderAsc(matchId);
+
+        boolean allVoted = participants.stream()
+                .allMatch(participant -> participant.getVotedForPlayerId() != null);
+
+        if (allVoted) {
+            Map<UUID, Integer> votesPerPlayer = new HashMap<>();
+
+            for (MatchPlayer participant : participants) {
+                votesPerPlayer.merge(participant.getVotedForPlayerId(), 1, Integer::sum);
+            }
+
+            int mostVotes = Collections.max(votesPerPlayer.values());
+            List<UUID> playersWithMostVotes = votesPerPlayer.entrySet().stream()
+                    .filter(entry -> entry.getValue() == mostVotes)
+                    .map(Map.Entry::getKey)
+                    .toList();
+
+            if (playersWithMostVotes.size() == 1) {
+                match.setEliminatedPlayerId(playersWithMostVotes.getFirst());
+            }
+
+            match.setStatus(MatchStatus.FINISHED);
+        }
+
         return mapper.mapToMatchViewDto(match, voter);
     }
 }
