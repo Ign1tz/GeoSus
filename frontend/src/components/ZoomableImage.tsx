@@ -1,12 +1,13 @@
 import type {PointerEvent, WheelEvent} from 'react'
 import {useEffect, useRef, useState} from 'react'
 
-type Props = { src: string; alt: string }
+type Props = { src: string; alt: string; blur?: number }
 
 const MIN = 1
 const MAX = 6
 
-export default function ZoomableImage({ src, alt }: Props) {
+export default function ZoomableImage({ src, alt, blur = 0 }: Props) {
+  const blurStyle = blur > 0 ? { filter: `blur(${blur}px)` } : undefined
   const [open, setOpen] = useState(false)
   const [scale, setScale] = useState(1)
   const [offset, setOffset] = useState({ x: 0, y: 0 })
@@ -54,7 +55,7 @@ export default function ZoomableImage({ src, alt }: Props) {
   return (
     <>
       <button type="button" className="zoom-thumb" onClick={() => { reset(); setOpen(true) }} aria-label="Enlarge image">
-        <img src={src} alt={alt} />
+        <img src={src} alt={alt} className="blurrable" style={blurStyle} />
         <span className="zoom-hint" aria-hidden="true">Click to zoom</span>
       </button>
 
@@ -66,7 +67,7 @@ export default function ZoomableImage({ src, alt }: Props) {
             alt={alt}
             draggable={false}
             className={scale > 1 ? 'zoomed' : undefined}
-            style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }}
+            style={{ ...blurStyle, transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={() => { drag.current = null }}

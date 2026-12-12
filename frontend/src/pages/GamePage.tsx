@@ -38,6 +38,11 @@ export default function GamePage({ match, playerId, busy, onGuess, onVote, onImp
 
   const currentPlayer = state.players.find((player) => player.id === state.currentPlayerId)
 
+  const IMPOSTER_BLUR_PX = 14
+  const blur = state.gameMode === 'BLURRED' && me.role === 'IMPOSTER' && state.status !== 'FINISHED'
+      ? IMPOSTER_BLUR_PX
+      : 0
+
   const caught = result !== null && result.eliminatedPlayerId === result.imposterPlayerId
   const resultReason = !result ? ''
       : caught && result.imposterGuessedLocation ? 'The imposter was caught — but guessed the location!'
@@ -68,7 +73,9 @@ export default function GamePage({ match, playerId, busy, onGuess, onVote, onImp
             : me.role === 'IMPOSTER'
               ? me.imageUrl === null
                 ? "You see no image. Listen to the others' guesses and blend in."
-                : 'Your image shows a different place. Blend in.'
+                : state.gameMode === 'BLURRED'
+                  ? 'You see the same place as everyone else — but blurred. Blend in.'
+                  : 'Your image shows a different place. Blend in.'
               : 'Find the imposter.'}
         </p>
       </div>
@@ -76,7 +83,7 @@ export default function GamePage({ match, playerId, busy, onGuess, onVote, onImp
       <div className="game-main">
       {me.imageUrl === null ? (
         <div className="no-image" aria-label="No image for you">?</div>
-      ) : /^(https?:\/\/|\/)/.test(me.imageUrl) && <ZoomableImage src={me.imageUrl} alt="Location clue" />}
+      ) : /^(https?:\/\/|\/)/.test(me.imageUrl) && <ZoomableImage src={me.imageUrl} alt="Location clue" blur={blur} />}
       {state.status === 'GUESSING' ? (
         <p role="status" className="turn-status">
           {state.currentPlayerId === playerId ? 'Your turn — send your guess in the chat.' : `Waiting for ${currentPlayer?.name}…`}

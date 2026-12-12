@@ -45,7 +45,7 @@ public class MatchService {
         Collections.shuffle(turnOrder, random);
         int imposterIndex = random.nextInt(turnOrder.size());
 
-        ApiService.MatchImages images = apiService.pickMatchImages(gameMode == GameMode.HIDDEN_ROLES);
+        ApiService.MatchImages images = apiService.pickMatchImages(gameMode.usesImposterImage());
 
         GameMatch gameMatch = matchRepository.save(GameMatch.builder()
                 .voiceRoomId(voiceRoomId)

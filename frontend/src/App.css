@@ -664,3 +664,11 @@ button.secondary {
     grid-template-columns: 1fr;
   }
 }
+
+img.blurrable {
+  transition: filter 0.8s ease;
+}
+
+.zoom-thumb img.blurrable[style*='blur'] {
+  transform: scale(1.08);
+}

@@ -11,6 +11,11 @@ const GAME_MODES: { id: GameMode; name: string; description: string }[] = [
     name: 'Blind imposter',
     description: 'Everyone knows their role. The imposter sees no image and has to bluff along.',
   },
+  {
+    id: 'BLURRED',
+    name: 'Blurry',
+    description: 'Everyone knows their role and sees the same place. Only the imposter sees it blurred.',
+  },
 ]
 
 type Props = {

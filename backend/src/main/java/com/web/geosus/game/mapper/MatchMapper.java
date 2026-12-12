@@ -72,9 +72,11 @@ public class MatchMapper {
         GameMatch gameMatch = matchPlayer.getGameMatch();
         boolean imposter = matchPlayer.getRole() == Role.IMPOSTER;
         // BLIND_IMPOSTER: imposter sees no image
-        String image = imposter ? gameMatch.getImposterImageUrl() : gameMatch.getImageUrl();
+        String image = !imposter ? gameMatch.getImageUrl()
+                : gameMatch.getGameMode() == GameMode.BLURRED ? gameMatch.getImageUrl()
+                : gameMatch.getImposterImageUrl();
         // HIDDEN_ROLES: reveal role when voting over
-        boolean roleRevealed = gameMatch.getGameMode() != GameMode.HIDDEN_ROLES
+        boolean roleRevealed = !gameMatch.getGameMode().hidesRoles()
                 || gameMatch.getStatus() == MatchStatus.IMPOSTER_GUESS
                 || gameMatch.getStatus() == MatchStatus.FINISHED;
         Role role = roleRevealed ? matchPlayer.getRole() : null;

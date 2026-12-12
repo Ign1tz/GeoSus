@@ -68,6 +68,21 @@ class GameFlowTest {
     }
 
     @Test
+    void blurredModeEveryoneKnowsRoleAndSeesTheSameImage() {
+        List<AuthResponse> players = registerPlayers();
+        UUID matchId = startLobbyMatch(players, GameMode.BLURRED);
+
+        long imposters = 0;
+        for (AuthResponse p : players) {
+            var me = matchService.getMatchView(matchId, p.token()).me();
+            assertThat(me.role()).isNotNull();
+            assertThat(me.imageUrl()).isEqualTo("https://img/crewmate.jpg");
+            if (me.role() == Role.IMPOSTER) imposters++;
+        }
+        assertThat(imposters).isEqualTo(1);
+    }
+
+    @Test
     void blindImposterKnowsRoleAndSeesNoImage() {
         List<AuthResponse> players = registerPlayers();
         UUID matchId = startLobbyMatch(players, GameMode.BLIND_IMPOSTER);

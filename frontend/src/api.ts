@@ -1,6 +1,6 @@
 type Player = { id: string; name: string }
 
-export type GameMode = 'HIDDEN_ROLES' | 'BLIND_IMPOSTER'
+export type GameMode = 'HIDDEN_ROLES' | 'BLIND_IMPOSTER' | 'BLURRED'
 
 export type Session = Player & { token: string }
 
