@@ -43,10 +43,11 @@ public class GameMatch {
     @Column(name = "max_rounds", nullable = false)
     private int maxRounds;
 
-    @Column(nullable = false)
+    // Mapillary-Thumbnail-URLs sind signiert und deutlich laenger als 255 Zeichen
+    @Column(nullable = false, length = 2048)
     private String imageUrl;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 2048)
     private String imposterImageUrl;
 
     @Column(nullable = false)

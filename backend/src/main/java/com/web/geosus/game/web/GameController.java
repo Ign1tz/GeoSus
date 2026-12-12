@@ -4,6 +4,7 @@ import com.web.geosus.api.HTTPClient;
 import com.web.geosus.game.dto.ResponseDtos.MatchViewDto;
 import com.web.geosus.game.dto.ResponseDtos.LobbyStatusDto;
 import com.web.geosus.game.dto.RequestDtos.SubmitGuessRequest;
+import com.web.geosus.game.service.ApiService;
 import com.web.geosus.game.service.GuessService;
 import com.web.geosus.game.service.MatchService;
 import com.web.geosus.game.service.LobbyService;
@@ -35,13 +36,20 @@ public class GameController {
     private final MatchService matchService;
     private final GuessService guessService;
     private final HTTPClient httpClient;
+    private final ApiService apiService;
 
     // Test-Endpoint: GET /api/map?lat=48.2082&lng=16.3738
     @GetMapping("/map")
-    public HTTPClient.MapillaryResponse map(@RequestParam double lat,
-                                            @RequestParam double lng,
+    // ohne lat/lng: zufaelliger Ort aus ApiService
+    public HTTPClient.MapillaryResponse map(@RequestParam(required = false) Double lat,
+                                            @RequestParam(required = false) Double lng,
                                             @RequestParam(defaultValue = "0.005") double delta,
                                             @RequestParam(defaultValue = "1") int limit) {
+        if (lat == null || lng == null) {
+            ApiService.Location location = apiService.randomLocation();
+            lat = location.lat();
+            lng = location.lng();
+        }
         HTTPClient.MapillaryResponse response = httpClient.findImages(lat, lng, delta, limit);
         //log.debug("Mapillary: {} Bilder um {},{}", response.data() == null ? 0 : response.data().size(), lat, lng);
         return response;

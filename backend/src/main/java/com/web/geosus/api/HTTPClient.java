@@ -14,6 +14,8 @@ import org.springframework.web.client.RestClient;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Slf4j
 @Service
@@ -47,6 +49,20 @@ public class HTTPClient {
                 .body(MapillaryResponse.class);
     }
 
+
+    public Optional<MapillaryImage> findRandomImage(double lat, double lng, double delta) {
+        MapillaryResponse response = findImages(lat, lng, delta, 20);
+        if (response == null || response.data() == null) {
+            return Optional.empty();
+        }
+        List<MapillaryImage> images = response.data().stream()
+                .filter(img -> img.thumbUrl() != null)
+                .toList();
+        if (images.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(images.get(ThreadLocalRandom.current().nextInt(images.size())));
+    }
 
     public record MapillaryResponse(List<MapillaryImage> data) {}
 
