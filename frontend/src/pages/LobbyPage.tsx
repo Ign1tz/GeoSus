@@ -36,24 +36,36 @@ export default function LobbyPage({ lobby, playerId, busy, onStart, onLeave, onC
           <li key={player.id}>{player.name}{player.id === lobby.hostId && ' (host)'}</li>
         ))}
       </ul>
-      <fieldset className="vote-options mode-options" disabled={busy || !isHost}>
-        <legend>Game mode{!isHost && ' (chosen by the host)'}</legend>
-        {GAME_MODES.map((mode) => (
-          <label key={mode.id} className="vote-option">
-            <span>
+      {isHost ? (
+        <fieldset className="vote-options mode-options" disabled={busy}>
+          <legend>Game mode</legend>
+          {GAME_MODES.map((mode) => (
+            <label key={mode.id} className="vote-option">
+              <span>
+                <strong>{mode.name}</strong>
+                <small>{mode.description}</small>
+              </span>
+              <input
+                type="radio"
+                name="game-mode"
+                value={mode.id}
+                checked={lobby.gameMode === mode.id}
+                onChange={() => onChangeMode(mode.id)}
+              />
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <div className="vote-options mode-options">
+          <p className="mode-heading">Game mode <small>(chosen by the host)</small></p>
+          {GAME_MODES.filter((mode) => mode.id === lobby.gameMode).map((mode) => (
+            <div key={mode.id} className="mode-display">
               <strong>{mode.name}</strong>
               <small>{mode.description}</small>
-            </span>
-            <input
-              type="radio"
-              name="game-mode"
-              value={mode.id}
-              checked={lobby.gameMode === mode.id}
-              onChange={() => onChangeMode(mode.id)}
-            />
-          </label>
-        ))}
-      </fieldset>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="actions">
         {isHost ? (
           <button disabled={busy || !canStart} onClick={onStart}>Start match</button>

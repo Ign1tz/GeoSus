@@ -60,6 +60,7 @@ export default function LocationPicker({ locations, busy, onSubmit }: Props) {
       <div>
         <h3>Last chance!</h3>
         <p>Which location did the crew see? Guess right and you win anyway.</p>
+        <p className="location-hint">Hint: every location is a <strong>capital city in Europe</strong>.</p>
       </div>
       <div className="combobox">
         <input

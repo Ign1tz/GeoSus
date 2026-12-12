@@ -78,7 +78,11 @@ export default function App() {
     })
   }
 
-  function signOut() {
+  async function signOut() {
+    // beim Logout auch die Lobby verlassen (Fehler ignorieren, Logout soll immer klappen)
+    if (session) {
+      await request<Lobby>('/lobbies/current', 'DELETE', session.token).catch(() => null)
+    }
     sessionStorage.removeItem('geosus-session')
     setSession(null)
     setLobby(null)
@@ -105,6 +109,11 @@ export default function App() {
           })}
           onBackToLobby={() => void act(async () => {
             const updated = await request<Lobby>('/lobbies/current', 'GET', session.token)
+            setMatch(null)
+            setLobby(updated)
+          })}
+          onBackToMenu={() => void act(async () => {
+            const updated = await request<Lobby>('/lobbies/current', 'DELETE', session.token)
             setMatch(null)
             setLobby(updated)
           })}
@@ -143,7 +152,7 @@ export default function App() {
     <main>
       <header>
         <h1>GeoSus</h1>
-        {session && <button type="button" disabled={busy} onClick={signOut}>Sign out</button>}
+        {session && <button type="button" disabled={busy} onClick={() => void signOut()}>Sign out</button>}
       </header>
       {(error || refreshError) && <p role="alert">{error || refreshError}</p>}
       {session && (lobby?.code || matchId) && (
