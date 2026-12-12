@@ -1,0 +1,2 @@
+mapapi:
+  key: ${MAPAPI_KEY:}

@@ -1,14 +1,17 @@
 package com.web.geosus.game.web;
 
-import com.web.geosus.game.dto.RequestDtos;
+import com.web.geosus.api.HTTPClient;
 import com.web.geosus.game.dto.ResponseDtos.MatchViewDto;
 import com.web.geosus.game.dto.ResponseDtos.LobbyStatusDto;
 import com.web.geosus.game.dto.RequestDtos.SubmitGuessRequest;
-import com.web.geosus.game.dto.RequestDtos.SubmitVoteRequest;
+import com.web.geosus.game.service.ApiService;
 import com.web.geosus.game.service.GuessService;
 import com.web.geosus.game.service.MatchService;
 import com.web.geosus.game.service.LobbyService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -23,6 +27,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
+@Slf4j
 public class GameController {
 
     private static final String TOKEN = "X-Player-Token";
@@ -30,6 +35,27 @@ public class GameController {
     private final LobbyService lobbyService;
     private final MatchService matchService;
     private final GuessService guessService;
+    private final HTTPClient httpClient;
+    private final ApiService apiService;
+
+    // Test-Endpoint: GET /api/map?lat=48.2082&lng=16.3738
+    @GetMapping("/map")
+    // ohne lat/lng: zufaelliger Ort aus ApiService
+    public HTTPClient.MapillaryResponse map(@RequestParam(required = false) Double lat,
+                                            @RequestParam(required = false) Double lng,
+                                            @RequestParam(defaultValue = "0.005") double delta,
+                                            @RequestParam(defaultValue = "1") int limit) {
+        if (lat == null || lng == null) {
+            ApiService.Location location = apiService.randomLocation();
+            lat = location.lat();
+            lng = location.lng();
+        }
+        HTTPClient.MapillaryResponse response = httpClient.findImages(lat, lng, delta, limit);
+        //log.debug("Mapillary: {} Bilder um {},{}", response.data() == null ? 0 : response.data().size(), lat, lng);
+        return response;
+    }
+
+
 
     @PostMapping("/lobbies")
     public LobbyStatusDto createLobby(@RequestHeader(TOKEN) UUID token) {

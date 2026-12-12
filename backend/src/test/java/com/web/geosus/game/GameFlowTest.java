@@ -4,16 +4,19 @@ import com.web.geosus.game.dto.ResponseDtos.AuthResponse;
 import com.web.geosus.game.dto.ResponseDtos.PublicMatchState;
 import com.web.geosus.game.model.enums.MatchStatus;
 import com.web.geosus.game.model.enums.Role;
+import com.web.geosus.game.service.ApiService;
 import com.web.geosus.game.service.AuthService;
 import com.web.geosus.game.service.GuessService;
 import com.web.geosus.game.service.MatchService;
 import com.web.geosus.game.service.LobbyService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -23,6 +26,7 @@ import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest
 class GameFlowTest {
@@ -38,6 +42,28 @@ class GameFlowTest {
 
     @Autowired
     GuessService guessService;
+
+    // keine echten Mapillary-Aufrufe im Test
+    @MockitoBean
+    ApiService apiService;
+
+    @BeforeEach
+    void stubImages() {
+        when(apiService.pickMatchImages())
+                .thenReturn(new ApiService.MatchImages("https://img/crewmate.jpg", "https://img/imposter.jpg"));
+    }
+
+    @Test
+    void crewmatesShareOneImageAndImposterGetsAnother() {
+        List<AuthResponse> players = registerPlayers();
+        UUID matchId = startLobbyMatch(players);
+
+        for (AuthResponse p : players) {
+            var me = matchService.getMatchView(matchId, p.token()).me();
+            String expected = me.role() == Role.IMPOSTER ? "https://img/imposter.jpg" : "https://img/crewmate.jpg";
+            assertThat(me.imageUrl()).isEqualTo(expected);
+        }
+    }
 
     @Test
     void threeLobbyPlayersGetAMatchWithExactlyOneImposter() {

@@ -26,9 +26,6 @@ public class MatchService {
 
     public static final int ROUNDS = 3;
 
-    static final String CREWMATE_IMAGE = "hierkommtImage";
-    static final String IMPOSTER_IMAGE = "hierkommtImposterImage";
-
     private static final List<MatchStatus> RUNNING = List.of(MatchStatus.GUESSING, MatchStatus.VOTING);
 
     private final Random random = new SecureRandom();
@@ -38,6 +35,7 @@ public class MatchService {
     private final PlayerService playerService;
     private final MatchMapper mapper;
     private final GameNotifier notifier;
+    private final ApiService apiService;
 
     @Transactional
     public GameMatch createMatch(List<Player> players, UUID voiceRoomId) {
@@ -45,11 +43,13 @@ public class MatchService {
         Collections.shuffle(turnOrder, random);
         int imposterIndex = random.nextInt(turnOrder.size());
 
+        ApiService.MatchImages images = apiService.pickMatchImages();
+
         GameMatch gameMatch = matchRepository.save(GameMatch.builder()
                 .voiceRoomId(voiceRoomId)
                 .maxRounds(ROUNDS)
-                .imageUrl(CREWMATE_IMAGE)
-                .imposterImageUrl(IMPOSTER_IMAGE)
+                .imageUrl(images.crewmateImageUrl())
+                .imposterImageUrl(images.imposterImageUrl())
                 .build());
 
         List<MatchPlayer> participants = new ArrayList<>();
